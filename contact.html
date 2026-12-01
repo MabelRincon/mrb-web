@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Get in touch with Mabel Rincon about ITSM, web development or AI.">
+  <meta name="theme-color" content="#20231f">
+  <title>Contact — Mabel Rincon</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Mabel Rincon home">MR /</a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="about.html">About</a>
+      <a href="contact.html" aria-current="page">Say hello</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="contact" aria-labelledby="contact-title">
+      <p class="eyebrow">CONTACT / A HUMAN ON THE OTHER SIDE</p>
+      <h1 id="contact-title">Good things start with a conversation.</h1>
+      <p class="contact-intro">Have a question about ITSM, web development or AI? Or simply a shared memory of floppy disks? I’d love to hear from you.</p>
+
+      <!-- Disabled until /api/contact and the privacy policy are live. To enable: remove `disabled` from the fieldset and the notice below. -->
+      <form class="contact-form" id="contact-form" method="post" action="/api/contact">
+        <fieldset class="form-fields" disabled>
+          <label class="field">
+            <span class="field-label">Your name</span>
+            <input type="text" name="name" placeholder="What should I call you?" autocomplete="name" required>
+          </label>
+          <label class="field">
+            <span class="field-label">Your email</span>
+            <input type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+          </label>
+          <label class="field">
+            <span class="field-label">What’s on your mind?</span>
+            <textarea name="message" placeholder="Tell me a little about it…" required></textarea>
+          </label>
+          <button type="submit">Send message</button>
+        </fieldset>
+        <p class="form-status" id="form-status" role="status" aria-live="polite">The contact form is not connected yet. Please check back soon.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>© 2026 Mabel Rincon</span>
+    <span>Built on curiosity. Always human.</span>
+  </footer>
+</body>
+</html>
