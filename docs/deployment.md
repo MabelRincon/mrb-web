@@ -1,10 +1,35 @@
 # Deployment
 
-**Status.** The project does not exist on Cloudflare yet. This document records the planned configuration and the things that must not be forgotten because nothing else would catch them. Each section moves from "planned" to "verified", with the date, once it is done in this project.
+**Status.** The static version has been live at `https://mabelrincon.pro` since 14 December 2026. This document records how it is set up and the things that must not be forgotten because nothing else would catch them. Each section says whether it is verified, with the date, or still planned for the Astro migration.
+
+## The zone
+
+Verified on 14 December 2026.
+
+- **Registrar:** Name.com. Auto-renewal, WHOIS privacy and transfer lock are on. The domain stays registered there: only its DNS moved to Cloudflare.
+- **DNS:** the `mabelrincon.pro` zone, on the Free plan of the personal Cloudflare account, with nameservers `rustam.ns.cloudflare.com` and `savanna.ns.cloudflare.com`.
+- **DNSSEC:** off. It was off at Name.com before the move, which is why the nameservers could be changed without the domain going dark. Turning it on now means enabling it in Cloudflare and then adding the DS record that Cloudflare provides at Name.com.
+- **Records:** the Worker record that Cloudflare creates for the custom domain, and the `www` AAAA record described in "Custom domain and `www`". The three `A` records of the Name.com parking page (apex, `www` and the `*` wildcard) were deleted when the zone was created. There is no MX record: the domain receives no email.
+
+### AI crawler settings
+
+Set when the zone was created. They live in the zone, not in the repository.
+
+| Setting                      | Value | Why                                                                       |
+| ---------------------------- | ----- | ------------------------------------------------------------------------- |
+| Search                       | Allow | A portfolio should be found, AI search included.                          |
+| Training                     | Block | Content is not offered for training AI models.                            |
+| Agents and Personal Agents   | Allow | An assistant acting for a person, such as a recruiter, can read the site. |
+| Bot Preference Sync          | On    | Cloudflare prepends these preferences to `robots.txt`.                    |
+| Share site and page insights | Off   | Nothing about the site is shared without a reason.                        |
+
+"Share site and page insights" is checked under **Agent Readiness**, reachable from the **Manage setting** link on the zone overview.
 
 ## The Cloudflare project
 
-Worker `mrb-web`, in the personal Cloudflare account, connected through Workers Builds to the `MabelRincon/mrb-web` repository, with `main` as the production branch: every push to `main` builds and deploys. It is served at `https://mabelrincon.pro`, with `www` redirected to the apex (see "Custom domain and `www`").
+Verified on 14 December 2026.
+
+Worker `mrb-web`, in the personal Cloudflare account, connected through Workers Builds to the `MabelRincon/mrb-web` repository, with `main` as the production branch: every push to `main` deploys. It is served at `https://mabelrincon.pro`, with `www` redirected to the apex (see "Custom domain and `www`").
 
 The result of each deployment shows up on GitHub as the "Workers Builds: mrb-web" check on the `main` commit, with the deployed `Version ID`, so it can be looked up without opening the dashboard:
 
@@ -14,62 +39,81 @@ gh api repos/MabelRincon/mrb-web/commits/<sha>/check-runs
 
 The Worker name must match `name` in `wrangler.json`. If they differ, the build fails.
 
-The "Cloudflare Workers and Pages" GitHub app is installed with access to this repository only, not to the whole account.
+The "Cloudflare Workers and Pages" GitHub app is installed on the personal account with **Only select repositories** and access to `mrb-web` only. It has read and write access to administration, checks, code, deployments and pull requests on that repository, which is why it must not be given access to any other.
 
 Configuration under **Settings › Builds**:
 
 | Field             | Value                 |
 | ----------------- | --------------------- |
 | Production branch | `main`                |
-| Build command     | `npm run build`       |
+| Build command     | None                  |
 | Deploy command    | `npx wrangler deploy` |
 | Root directory    | `/`                   |
 
-In the initial static version, before the Astro migration, there is no build command: `wrangler.json` declares the folder holding the HTML, CSS and image as the assets folder, and Workers Builds only runs the deploy.
+The static version has no build command: `wrangler.json` declares `public/` as the assets folder and Workers Builds only runs the deploy. With the Astro migration, the build command becomes `npm run build`.
 
-Preview builds are off. With them, every push to any other branch, Dependabot's included, would be built and deployed as a preview with code that has not been through a pull request yet.
+**Builds for Preview branches** is off, under the **Previews Base** tab of **Settings › Builds**. With it on, every push to any other branch, Dependabot's included, would be built with code that has not been through a pull request yet.
+
+Right after the project was created, **Settings › Builds** showed "Error fetching GitHub User or Organization details", and the **Manage** button next to the repository disappeared. The app installation on GitHub was correct. If a deployment from `main` ever fails, check first that the app is still installed with access to `mrb-web`.
 
 ### The deployment token
 
-Workers Builds deploys with a user token created when the repository is connected, which lives under **My Profile › API Tokens**. If the token is deleted or revoked, deployments fail at the deploy stage. It is replaced with **Create new token** under **Settings › Builds**.
+Workers Builds deploys with the user token `mrb-web Workers Builds`, created when the repository was connected, which lives under **My Profile › API Tokens**. If the token is deleted or revoked, deployments fail at the deploy stage. It is replaced with **Create new token** under **Settings › Builds**.
 
 The dashboard may show "Configured API token unavailable" even when the token works. What counts is whether the last deployment succeeded.
 
 ### workers.dev and version URLs
 
-`wrangler.json` declares `workers_dev: false` and `preview_urls: false`. Every `npx wrangler deploy` applies what the file says and overwrites anything changed in the dashboard, so these values are only changed in the file.
+`wrangler.json` declares `workers_dev: false` and `preview_urls: false`. Every `npx wrangler deploy` applies what the file says and overwrites anything changed in the dashboard, so these values are only changed in the file. The same goes for `compatibility_date`.
 
-- `workers_dev: false` removes the workers.dev address. Zone settings do not apply on workers.dev, and the site would be served from two addresses. Until there is a custom domain it can stay `true` to view the site; it goes to `false` in the same pull request that declares the domain.
+- `workers_dev: false` keeps the Worker off the account's workers.dev subdomain. Zone settings do not apply on workers.dev, and the site would be served from two addresses.
 - `preview_urls: false` stops every deployed version from getting its own public URL, which would keep serving that version's content after it has been replaced.
 
 ### Custom domain and `www`
 
-A Worker custom domain requires the `mabelrincon.pro` zone to be active on Cloudflare, that is, Cloudflare must manage its DNS. This is a prerequisite for this whole section.
+A Worker custom domain requires the zone to be active on Cloudflare, which it is.
 
 The Worker serves `mabelrincon.pro` as a custom domain, declared in `wrangler.json` under `routes`, with `pattern` and `custom_domain: true`. Those two fields are enough: the zone is inferred from the name, and no account ID, zone ID or token is written down. With the declaration in the file, every deployment keeps the domain.
 
-Cloudflare will not create a custom domain on a hostname that already has a CNAME: if the apex has one, it must be deleted first. When the domain is created, Cloudflare adds a proxied Worker-type record to the zone and issues its certificate.
+Cloudflare will not create a custom domain on a hostname that already has a CNAME: if the apex ever gets one, it must be deleted first.
 
-`www` is not a custom domain of the Worker. It redirects to the apex with a 301, so the site has a single address, the one in `site` in `astro.config.mjs`. These are two zone settings that live outside the repository:
+`www` is not a custom domain of the Worker. It redirects to the apex with a 301, so the site has a single address. These are two zone settings that live outside the repository:
 
 - a proxied AAAA record `www` pointing to `100::`. `100::` goes nowhere: the rule responds before the request needs an origin;
-- a single redirect rule, "Redirect WWW to apex", under **Rules**: filter `http.host eq "www.mabelrincon.pro"`, dynamic target `concat("https://mabelrincon.pro", http.request.uri.path)`, status 301 and query string preserved. It filters on the hostname to cover both `http://` and `https://`; the wildcard pattern template only covers `https://` and drops the query string.
+- the single redirect rule "Redirect WWW to apex", under **Rules**: custom filter `http.host eq "www.mabelrincon.pro"`, dynamic target `concat("https://mabelrincon.pro", http.request.uri.path)`, status 301 and query string preserved. It filters on the hostname to cover both `http://` and `https://`; the "Redirect from WWW to root" template only covers `https://` and drops the query string.
 
 To check it:
 
 ```bash
-curl -sSI 'https://www.mabelrincon.pro/contact/?x=1'
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' 'https://www.mabelrincon.pro/contact.html?x=1'
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' 'http://www.mabelrincon.pro/'
 ```
 
-It must respond 301 to `https://mabelrincon.pro/contact/?x=1`. Adjust the path to whatever the contact page ends up being.
+They must respond 301 to `https://mabelrincon.pro/contact.html?x=1` and to `https://mabelrincon.pro/`.
+
+### What the site serves
+
+Only `public/` is published. To check that the site responds and serves nothing else:
+
+```bash
+for p in / /about.html /contact.html /amstrad.avif /docs/git-policy.md /wrangler.json; do
+  printf '%-22s ' "$p"; curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://mabelrincon.pro$p"
+done
+```
+
+Expected: 200 for `/` and `/amstrad.avif`; 307 from `/about.html` and `/contact.html` to `/about` and `/contact`, because Cloudflare serves HTML pages without the extension; 404 for `/docs/git-policy.md` and `/wrangler.json`. There is no 404 page yet: unknown paths return an empty 404.
 
 ## Build variables
 
-If the whole site is prerendered, any variable a page uses is read at build time. They go under **Settings › Builds › Variables and secrets**, **Production** tab, not under **Runtime variables and secrets**: a runtime variable never reaches the build, and the page would ship with the default value.
+They go under **Settings › Builds › Variables and secrets**, **Production** tab, not under **Runtime variables and secrets**: a runtime variable never reaches the build. After saving, check that they appear in the list: the dashboard does not always save them on the first try.
 
-After saving, check that they appear in the list: the dashboard does not always save them on the first try.
+| Variable                | Content | If it is missing                                                      |
+| ----------------------- | ------- | --------------------------------------------------------------------- |
+| `WRANGLER_SEND_METRICS` | `false` | Wrangler sends anonymous usage telemetry to Cloudflare on every build |
 
-None planned yet. When the first one comes in, it is documented here in a three-column table: variable, content, and what happens if it is missing.
+To check it: the build log of a deployment must not contain the line "Cloudflare collects anonymous telemetry".
+
+Once the site is prerendered by Astro, any variable a page uses is also read at build time and goes in this table.
 
 ## Runtime variables
 
@@ -80,6 +124,8 @@ None yet. They are documented here, with the same table as the build variables, 
 Production keys are not the development keys. A development copy that works in production turns any local leak into a production leak.
 
 ## Deploying from a local machine
+
+Planned for the Astro migration.
 
 The Astro build with the Cloudflare adapter copies `.dev.vars` into `dist/server/`. A plain `npx wrangler deploy` uses the configuration generated by the adapter: it serves the assets from `dist/client` and uploads only the `.mjs` files as the Worker, so `.dev.vars` does not travel.
 
@@ -95,9 +141,9 @@ npx wrangler deploy --dry-run --outdir /tmp/mrb-web-dry-run
 
 ## Worker logs
 
-If `wrangler.json` turns on Workers Logs with `observability.enabled: true`, Cloudflare keeps a log of every request the Worker runs: API routes and requests that do not match an asset. Static pages do not run it. Each log entry includes the IP, the location Cloudflare derives from it, the request headers, the URL and the response status.
+Off, verified on 14 December 2026: Logs, Traces and Issues are off under **Settings › Observability**.
 
-If it is turned on, the privacy policy has to state what is kept and for how long. The retention period depends on the plan and is checked in the Cloudflare documentation when turning it on. If the retention or the logged data changes, the policy is reviewed.
+If `wrangler.json` turns on Workers Logs with `observability.enabled: true`, Cloudflare keeps a log of every request the Worker runs: API routes and requests that do not match an asset. Each log entry includes the IP, the location Cloudflare derives from it, the request headers, the URL and the response status. If it is turned on, the privacy policy has to state what is kept and for how long. The retention period depends on the plan and is checked in the Cloudflare documentation when turning it on.
 
 ## Before connecting the contact form
 
